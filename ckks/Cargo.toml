@@ -1,0 +1,14 @@
+[package]
+name = "nullspace-ckks"
+version = "0.1.0"
+edition = "2021"
+description = "Leveled CKKS homomorphic encryption over an RNS modulus chain (64-bit NTT primes)"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+rand = "0.8"
+rand_chacha = "0.3"
+
+[profile.test]
+opt-level = 3
