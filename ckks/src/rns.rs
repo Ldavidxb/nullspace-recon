@@ -9,6 +9,7 @@ use crate::bigint::BigUint;
 use crate::ntt::NttTable;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RnsPoly {
     pub basis: Vec<usize>,
     pub limbs: Vec<Vec<u64>>,

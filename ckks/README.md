@@ -1,4 +1,4 @@
-# nullspace-ckks
+# CipherMorph Inference — Core Engine (ciphermorph-core)
 
 Leveled **CKKS** homomorphic encryption in Rust. It runs over an RNS chain of
 64-bit NTT-friendly primes. The scheme is implemented from scratch, with no
@@ -36,7 +36,7 @@ which is 512 for the N=8192 preset.
 ## Usage
 
 ```rust
-use nullspace_ckks::*;
+use ciphermorph_core::*;
 
 let ctx = CkksContext::new(CkksParams::n8192_depth3())?;
 let mut kg = KeyGenerator::new(&ctx);

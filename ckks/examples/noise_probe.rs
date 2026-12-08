@@ -1,4 +1,4 @@
-use nullspace_ckks::*;
+use ciphermorph_core::*;
 fn main() {
     let ctx = CkksContext::new(CkksParams::n8192_depth3()).unwrap();
     println!("primes {:?} log_qp {:.2}", ctx.primes().iter().map(|q| (*q as f64).log2()).collect::<Vec<_>>(), ctx.log_qp);

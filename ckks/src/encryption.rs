@@ -3,10 +3,11 @@
 use crate::context::{CkksContext, Plaintext};
 use crate::keys::{PublicKey, SecretKey};
 use crate::rns::RnsPoly;
-use crate::sampling::Sampler;
+use crate::sampling::{Sampler, zeroize_noise_buffer};
 
 /// `(c0, c1)` with `c0 + c1·s ≈ Δ·m (mod Q_level)`. Both in NTT form.
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Ciphertext {
     pub c0: RnsPoly,
     pub c1: RnsPoly,
@@ -40,10 +41,17 @@ impl<'a> Encryptor<'a> {
         let ctx = self.ctx;
         let t = &ctx.tables;
         let basis = ctx.chain_basis(pt.level);
-        let (u, e0, e1) = (self.sampler.ternary(ctx.n), self.sampler.gaussian(ctx.n), self.sampler.gaussian(ctx.n));
-        let u = self.small_ntt(&u, &basis);
-        let e0 = self.small_ntt(&e0, &basis);
-        let e1 = self.small_ntt(&e1, &basis);
+        let (mut u_coeffs, mut e0_coeffs, mut e1_coeffs) = (
+            self.sampler.ternary(ctx.n),
+            self.sampler.gaussian(ctx.n),
+            self.sampler.gaussian(ctx.n),
+        );
+        let u = self.small_ntt(&u_coeffs, &basis);
+        let e0 = self.small_ntt(&e0_coeffs, &basis);
+        let e1 = self.small_ntt(&e1_coeffs, &basis);
+        zeroize_noise_buffer(&mut u_coeffs);
+        zeroize_noise_buffer(&mut e0_coeffs);
+        zeroize_noise_buffer(&mut e1_coeffs);
         let b = self.pk.b.restricted(&basis);
         let a = self.pk.a.restricted(&basis);
         let mut c0 = b.mul(&u, t);
@@ -71,7 +79,9 @@ impl<'a> Decryptor<'a> {
         let t = &ctx.tables;
         let basis = ctx.chain_basis(pt.level);
         let a = sampler.uniform(ctx.n, basis.clone(), t);
-        let mut e = RnsPoly::from_signed(&sampler.gaussian(ctx.n), basis.clone(), t);
+        let mut e_coeffs = sampler.gaussian(ctx.n);
+        let mut e = RnsPoly::from_signed(&e_coeffs, basis.clone(), t);
+        zeroize_noise_buffer(&mut e_coeffs);
         e.to_ntt(t);
         let s = self.sk.poly.restricted(&basis);
         let mut c0 = e;
@@ -82,7 +92,7 @@ impl<'a> Decryptor<'a> {
 
     /// Returns the raw decrypted plaintext `c0 + c1·s`.
     ///
-    /// SECURITY: CKKS decryptions leak information about `s` (Li–Micciancio,
+    /// SECURITY: CKKS decryptions leak information about `s` (Li-Micciancio,
     /// EUROCRYPT 2021). Never release decrypted values to another party
     /// without noise flooding; see the crate README.
     pub fn decrypt(&self, ct: &Ciphertext) -> Plaintext {
@@ -90,6 +100,48 @@ impl<'a> Decryptor<'a> {
         let s = self.sk.poly.restricted(&ct.c0.basis);
         let mut m = ct.c1.mul(&s, t);
         m.add_assign(&ct.c0, t);
+        Plaintext { poly: m, level: ct.level, scale: ct.scale }
+    }
+
+    /// Noise-flooded decryption for IND-CPA-D security.
+    ///
+    /// Adds a large Gaussian noise to the decrypted polynomial before returning,
+    /// preventing the Li-Micciancio (EUROCRYPT 2021) key-recovery attack that
+    /// exploits the structure of CKKS decryption noise.
+    ///
+    /// Use this instead of `decrypt` whenever the decrypted result will be
+    /// revealed to any party other than the secret-key holder.
+    ///
+    /// `flood_bits` controls the flood magnitude: sigma_flood = 2^flood_bits.
+    /// Recommended: flood_bits = scale_bits + 5 (e.g. 45 for scale = 2^40).
+    /// Higher values give stronger statistical masking but reduce the usable
+    /// precision of the decrypted result.
+    #[deprecated(since = "0.2.0", note = "Use decrypt_shared() with DecryptionPolicy for slot-domain flooding and query budgeting")]
+    pub fn decrypt_flooded(
+        &self,
+        ct: &Ciphertext,
+        sampler: &mut Sampler,
+        flood_bits: u32,
+    ) -> Plaintext {
+        let t = &self.ctx.tables;
+        let s = self.sk.poly.restricted(&ct.c0.basis);
+
+        // Standard CKKS decryption: m = c0 + c1 * s
+        let mut m = ct.c1.mul(&s, t);
+        m.add_assign(&ct.c0, t);
+
+        // Add flood noise in coefficient form
+        m.to_coeff(t);
+        let sigma = 2f64.powi(flood_bits as i32);
+        let flood = sampler.gaussian_flood(self.ctx.n, sigma);
+        for (limb, &basis_idx) in m.limbs.iter_mut().zip(&m.basis) {
+            let modulus = t[basis_idx].modulus;
+            for (coeff, &noise) in limb.iter_mut().zip(&flood) {
+                *coeff = modulus.add(*coeff, modulus.reduce_i64(noise));
+            }
+        }
+        m.to_ntt(t);
+
         Plaintext { poly: m, level: ct.level, scale: ct.scale }
     }
 }

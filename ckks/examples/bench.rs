@@ -1,5 +1,5 @@
 //! Rough single-thread timings: `cargo run --release --example bench`
-use nullspace_ckks::*;
+use ciphermorph_core::*;
 use std::time::Instant;
 
 fn time<T>(label: &str, reps: u32, mut f: impl FnMut() -> T) -> T {

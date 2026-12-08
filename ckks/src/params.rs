@@ -4,6 +4,7 @@ use std::fmt;
 
 /// Security policy applied when building a context.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Security {
     /// Reject parameters exceeding the HomomorphicEncryption.org standard
     /// bound for 128-bit classical security with a ternary secret.
@@ -13,6 +14,7 @@ pub enum Security {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CkksParams {
     /// Ring degree `N = 2^log_n`; `N/2` complex slots.
     pub log_n: u32,

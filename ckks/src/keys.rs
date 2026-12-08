@@ -14,7 +14,8 @@ use std::collections::HashMap;
 
 use crate::context::CkksContext;
 use crate::rns::RnsPoly;
-use crate::sampling::Sampler;
+use crate::sampling::{Sampler, zeroize_noise_buffer};
+use zeroize::Zeroize;
 
 #[derive(Clone)]
 pub struct SecretKey {
@@ -23,7 +24,20 @@ pub struct SecretKey {
     pub(crate) poly: RnsPoly,
 }
 
+/// Zeroize secret key material on drop so it does not linger in
+/// deallocated memory or get swapped to disk.
+impl Drop for SecretKey {
+    fn drop(&mut self) {
+        self.coeffs.zeroize();
+        for limb in &mut self.poly.limbs {
+            limb.zeroize();
+        }
+        self.poly.basis.zeroize();
+    }
+}
+
 #[derive(Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PublicKey {
     /// NTT form over `q_0..q_L`: `b = -a·s + e`.
     pub(crate) b: RnsPoly,
@@ -31,6 +45,7 @@ pub struct PublicKey {
 }
 
 #[derive(Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SwitchKey {
     /// One `(b_i, a_i)` pair per chain prime, each over the full basis.
     pub(crate) b: Vec<RnsPoly>,
@@ -38,9 +53,11 @@ pub struct SwitchKey {
 }
 
 #[derive(Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RelinKey(pub(crate) SwitchKey);
 
 #[derive(Clone, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct GaloisKeys {
     pub(crate) keys: HashMap<usize, SwitchKey>,
 }
@@ -107,9 +124,10 @@ impl<'a> KeyGenerator<'a> {
     }
 
     fn error_ntt(&mut self, basis: Vec<usize>) -> RnsPoly {
-        let e = self.sampler.gaussian(self.ctx.n);
+        let mut e = self.sampler.gaussian(self.ctx.n);
         let mut p = RnsPoly::from_signed(&e, basis, &self.ctx.tables);
         p.to_ntt(&self.ctx.tables);
+        zeroize_noise_buffer(&mut e);
         p
     }
 

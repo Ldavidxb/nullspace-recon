@@ -8,6 +8,7 @@ use crate::prime::{primes_below, primes_near};
 use crate::rns::{CrtComposer, RnsPoly};
 
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Plaintext {
     /// NTT form over the chain basis `q_0..=q_level`.
     pub poly: RnsPoly,

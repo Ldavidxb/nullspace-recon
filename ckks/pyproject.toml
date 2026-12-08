@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.0,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "ciphermorph-core"
+version = "0.1.0"
+description = "CipherMorph Inference — privacy-preserving computation on encrypted data"
+requires-python = ">=3.9"
+
+[tool.maturin]
+features = ["python"]
+strip = true

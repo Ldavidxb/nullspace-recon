@@ -1,14 +1,30 @@
 [package]
-name = "nullspace-ckks"
+name = "ciphermorph-core"
 version = "0.1.0"
 edition = "2021"
-description = "Leveled CKKS homomorphic encryption over an RNS modulus chain (64-bit NTT primes)"
+description = "CipherMorph Inference — leveled CKKS homomorphic encryption engine for privacy-preserving computation"
 license = "UNLICENSED"
 publish = false
 
 [dependencies]
 rand = "0.8"
 rand_chacha = "0.3"
+zeroize = "1"
+serde = { version = "1", features = ["derive"], optional = true }
+bincode = { version = "1", optional = true }
+pyo3 = { version = "0.22", features = ["extension-module"], optional = true }
+
+[lib]
+name = "ciphermorph_core"
+crate-type = ["rlib", "cdylib"]
+
+[features]
+test-utils = []
+serde = ["dep:serde", "dep:bincode"]
+python = ["dep:pyo3", "serde"]
+
+[dev-dependencies]
+ciphermorph-core = { path = ".", features = ["test-utils", "serde"] }
 
 [profile.test]
 opt-level = 3
