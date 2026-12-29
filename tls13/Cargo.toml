@@ -1,0 +1,20 @@
+[package]
+name = "nullspace-tls13"
+version = "0.1.0"
+edition = "2021"
+description = "A TLS 1.3 (RFC 8446) server implementation: handshake state machine, record layer, resumption, 0-RTT and client authentication on top of ring's primitives"
+license = "UNLICENSED"
+publish = false
+
+[lib]
+name = "tls13"
+
+[dependencies]
+ring = "0.17"
+zeroize = "1"
+rustls-webpki = { version = "0.103", default-features = false, features = ["std", "ring"] }
+rustls-pki-types = { version = "1", features = ["std"] }
+
+[dev-dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging"] }
+rcgen = "0.13"
